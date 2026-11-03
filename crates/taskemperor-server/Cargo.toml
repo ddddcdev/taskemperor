@@ -1,0 +1,36 @@
+[package]
+name = "taskemperor-server"
+description = "Serve the Taskemperor kanban board for a local Taskwarrior replica"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "temperor"
+path = "src/main.rs"
+
+[dependencies]
+taskemperor-core.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+indexmap.workspace = true
+mime_guess.workspace = true
+rust-embed.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+toml.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

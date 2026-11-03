@@ -1,0 +1,109 @@
+import { useLayoutEffect, useRef } from 'react'
+import { titleOf, type Titles } from './attributes'
+import { detailRows, formatDateTime, taskRef } from './detail'
+import type { Task } from './types'
+
+type Props = {
+  task: Task
+  /** Viewport point the dialog opens from (the click). */
+  at: { x: number; y: number }
+  /** Descriptions by uuid: a value that names a task shows its description too. */
+  titles: Titles
+  onClose: () => void
+}
+
+/** Everything about one task, in a modal dialog. Esc, the close button or a click outside closes it. */
+export function TaskDetail({ task, at, titles, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  // Open at the click, its top-left corner on the point, pushed back inside
+  // the viewport (16px gutter) when it would overflow.
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+    const { width, height } = dialog.getBoundingClientRect()
+    dialog.style.left = `${clamp(at.x, GUTTER, window.innerWidth - width - GUTTER)}px`
+    dialog.style.top = `${clamp(at.y, GUTTER, window.innerHeight - height - GUTTER)}px`
+  }, [at])
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => {
+        // A click on the backdrop lands on the dialog element itself.
+        if (e.target === e.currentTarget) ref.current?.close()
+      }}
+      className="detail fixed m-0 w-[min(560px,calc(100vw-32px))] rounded-[8px] bg-bg-darker p-0 text-fg"
+    >
+      <div className="flex max-h-[85dvh] flex-col">
+        <header className="flex items-center gap-3 border-b border-line px-4 py-2 font-mono text-xs text-muted-fg">
+          {task.id > 0 && <span className="text-fg">{task.id}</span>}
+          <span className="select-all">{taskRef(task)}</span>
+          <button
+            type="button"
+            className="btn ml-auto px-2 py-0.5"
+            onClick={() => ref.current?.close()}
+          >
+            close
+          </button>
+        </header>
+
+        <div className="overflow-y-auto px-4 py-3">
+          <p className="text-base leading-snug break-words">{task.description}</p>
+
+          <table className="mt-3 w-full border-collapse text-sm">
+            <tbody>
+              {detailRows(task).map(({ name, value }) => {
+                const title = titleOf(value, titles)
+                return (
+                  <tr key={name} className="align-top">
+                    <th className="w-28 py-0.5 pr-3 text-left font-mono text-xs font-normal text-muted-fg">
+                      {name}
+                    </th>
+                    <td className="py-0.5 break-all">
+                      {title ? (
+                        <>
+                          {title} <span className="font-mono text-xs text-faint-fg">{value}</span>
+                        </>
+                      ) : (
+                        value
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+              <tr className="align-top">
+                <th className="w-28 py-0.5 pr-3 text-left font-mono text-xs font-normal text-muted-fg">
+                  uuid
+                </th>
+                <td className="py-0.5 font-mono text-xs break-all select-all">{task.uuid}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {task.annotations && task.annotations.length > 0 && (
+            <section className="mt-4">
+              <h3 className="font-mono text-xs text-muted-fg">annotations</h3>
+              <ul className="mt-1 flex flex-col gap-1.5">
+                {task.annotations.map((a) => (
+                  <li key={a.entry} className="text-sm leading-snug">
+                    <span className="mr-2 font-mono text-xs text-faint-fg">
+                      {formatDateTime(a.entry)}
+                    </span>
+                    <span className="break-words">{a.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+const GUTTER = 16
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))

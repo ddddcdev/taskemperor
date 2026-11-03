@@ -1,0 +1,317 @@
+@import 'tailwindcss';
+
+/*
+ * Colour tokens, derived from four parameters. Defaults give a teal board:
+ * #004040 background, #f0f0f0 text, #ff4466 accent. theme.ts overrides the
+ * four parameters on :root. Rules use the tokens only, never raw colours.
+ */
+:root {
+  --tw-hue: 195;
+  --tw-accent-hue: 15.59;
+  --tw-accent-strength: 0.9;
+  --tw-chroma: 1;
+
+  --fg: #f0f0f0;
+  --vivid: oklch(0.669 0.2213 var(--tw-accent-hue));
+  --bg: oklch(33.64% calc(0.0574 * var(--tw-chroma)) var(--tw-hue)); /* #004040 */
+  --bg-2: oklch(26.5% calc(0.0455 * var(--tw-chroma)) var(--tw-hue)); /* #002828 */
+  --bg-darker: oklch(22.05% calc(0.0376 * var(--tw-chroma)) var(--tw-hue)); /* #002020 */
+  --bg-deep: oklch(15.67% calc(0.0267 * var(--tw-chroma)) var(--tw-hue)); /* #001010 */
+  --bg-raised: oklch(41% calc(0.065 * var(--tw-chroma)) var(--tw-hue));
+  --link: oklch(84.46% calc(0.0384 * var(--tw-chroma)) var(--tw-hue)); /* #b0d4d4 */
+  --sep: oklch(74.15% calc(0.0638 * var(--tw-chroma)) var(--tw-hue)); /* #7ab8b8 */
+  --primary: color-mix(in oklch, var(--fg), var(--vivid) calc(var(--tw-accent-strength) * 100%));
+  --muted-fg: color-mix(in oklch, var(--fg) 72%, var(--bg));
+  --faint-fg: color-mix(in oklch, var(--fg) 40%, var(--bg));
+  --border: color-mix(in oklch, var(--fg) 18%, transparent);
+  --border-strong: color-mix(in oklch, var(--fg) 35%, transparent);
+  /* The ring of an uncoloured card (the palette's gray ring). */
+  --border-soft: #fffff315;
+  /* shadcn's destructive. */
+  --error: oklch(0.704 0.191 22.216);
+
+  /* Soft shadow for things lifted off the board. */
+  --lift-shadow: 0 1px 4px color-mix(in srgb, var(--bg-deep) 35%, transparent);
+
+  color-scheme: dark;
+}
+
+/*
+ * Fixed dark neutrals in place of the derived board: page, raised surfaces,
+ * text. Set by theme.ts for presets with neutral: 'flat'.
+ */
+:root[data-neutral='flat'] {
+  --fg: #f0efed;
+  --bg: #191919;
+  --bg-2: #202020;
+  --bg-darker: #202020;
+}
+
+@theme inline {
+  --color-vivid: var(--vivid);
+  --color-fg: var(--fg);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-bg-darker: var(--bg-darker);
+  --color-bg-deep: var(--bg-deep);
+  --color-bg-raised: var(--bg-raised);
+  --color-link: var(--link);
+  --color-sep: var(--sep);
+  --color-primary: var(--primary);
+  --color-muted-fg: var(--muted-fg);
+  --color-faint-fg: var(--faint-fg);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-error: var(--error);
+
+  --font-sans: 'Inter', 'BIZ UDPGothic', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'BIZ UDPGothic', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono', 'BIZ UDPGothic', ui-monospace, monospace;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--bg-darker);
+}
+
+/*
+ * Controls. No control sinks on press; presses are colour changes.
+ *   .btn     board +2.5% lightness, text-white 20% border; hover lays the
+ *            cyan mix at 15%; a press fills with the accent, dark text
+ *   .toggle  a segmented control: the pressed item takes the vivid accent
+ *            on border and text, 10% of it as fill
+ */
+.btn,
+.toggle {
+  border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  color: var(--fg);
+}
+.btn {
+  background: hsl(from var(--bg) h s calc(l + 2.5));
+}
+.btn:is(:hover, :focus-visible):not(:active) {
+  background: color-mix(
+    in srgb,
+    hsl(from color-mix(in srgb, var(--bg), var(--bg-2)) h s calc(l + 60)) 15%,
+    transparent
+  );
+}
+.btn:active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--bg-darker);
+}
+.toggle {
+  background: transparent;
+}
+/* A text field: a .btn that is typed into. */
+.field {
+  border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  color: var(--fg);
+  background: var(--bg-deep);
+}
+.field:focus-visible {
+  outline: none;
+  border-color: var(--vivid);
+}
+/* A .btn holding a choice (a filter menu that filters): the toggle's vivid border and text. */
+.btn.btn-on {
+  border-color: var(--vivid);
+  color: var(--vivid);
+}
+.toggle[aria-pressed='true'] {
+  border-color: var(--vivid);
+  color: var(--vivid);
+  background: color-mix(in srgb, var(--vivid) 10%, transparent);
+}
+
+/*
+ * Filter menus (FilterMenu.tsx): a <details> whose summary is a .btn, its
+ * rows on a popover surface lifted off the board like the detail dialog, in
+ * mono, a check mark in the vivid accent, hover as .btn's.
+ */
+.filter-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.filter-menu-items {
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-2);
+  color: var(--fg);
+  box-shadow: var(--lift-shadow);
+}
+.filter-menu-item {
+  cursor: pointer;
+}
+.filter-menu-item:is(:hover, :focus-visible) {
+  outline: 0;
+  background: color-mix(
+    in srgb,
+    hsl(from color-mix(in srgb, var(--bg), var(--bg-2)) h s calc(l + 60)) 15%,
+    transparent
+  );
+}
+
+/* Detail dialog: the popover surface (--bg-darker) lifted off the board. */
+dialog.detail {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+/* No dimming: the board stays as it is behind the dialog. */
+dialog.detail::backdrop {
+  background: transparent;
+}
+
+/*
+ * Cards: the card takes its project colour (--project-color, set per card)
+ * as is, ringed by 1px of the same hue (--project-ring). Pointing makes the card's own colour denser: darker and
+ * more saturated than it is at rest; it never whitens.
+ */
+.card {
+  --card-bg: var(--project-color, var(--bg-2));
+  --card-ring: 0 0 0 1px var(--project-ring, var(--border-soft));
+  background-color: var(--card-bg);
+}
+/* Only cards with a project: a grey card has no hue to light up. */
+.card[data-project]:hover {
+  background-color: oklch(from var(--card-bg) calc(l * 0.86) calc(c * 2.8) h);
+}
+
+/*
+ * Ended cards (completed, deleted): past and out of play. A frame only (no
+ * fill, no lift) in a dimmed project colour, solid when completed,
+ * dashed when deleted; the content faded, its text in the project colour. The side label takes the frame's
+ * colour, so the word stays readable. Pointed, all of it turns white, with
+ * no fill.
+ */
+.card[data-ended],
+.card-row[data-ended] .side-status {
+  /* The card's own (fill) colour, lifted to be read: frame, text and side label alike. */
+  --ended-line: oklch(from var(--project-color, var(--bg-2)) 0.42 calc(c * 1.6) h);
+}
+.card[data-ended] {
+  background-color: transparent;
+  outline: 1px solid var(--ended-line);
+  outline-offset: -1px;
+}
+.card[data-ended] > * {
+  opacity: 1;
+}
+/*
+ * The text in the card's own (fill) colour, lifted to be read: the same dull
+ * hue and chroma as the fill the card had while open (grey without a project).
+ */
+.card[data-ended] > div,
+.card[data-ended] > div * {
+  color: var(--ended-line);
+}
+.card[data-ended='deleted'] {
+  outline-style: dashed;
+}
+/* Pointed: everything but the fill turns white (frame, text, side label); no fill. */
+.card[data-ended]:hover {
+  background-color: transparent;
+  outline-color: var(--fg);
+}
+.card[data-ended]:hover > * {
+  opacity: 0.9;
+}
+.card[data-ended] .id-strip,
+.card[data-ended]:hover:not(:active, [aria-pressed='true']) .id-strip:not(.id-strip-active) {
+  background-color: transparent;
+}
+.card-row[data-ended] .side-status {
+  color: var(--ended-line);
+}
+
+/*
+ * The status beside a card (project board) leans toward the card's colour:
+ * the muted text mixed half with it, so it reads as part of that card.
+ */
+.side-status {
+  color: color-mix(in oklab, var(--muted-fg) 30%, var(--project-color, var(--bg-2)));
+}
+/* Pointed, it turns white with the id strip, on every card as the strip does. */
+.card-row:has(.card:hover:not(:active, [aria-pressed='true'])) .side-status {
+  color: var(--fg);
+}
+/* Pressed or open, it takes the card's accent. */
+.card-row:has(.card:is(:active, [aria-pressed='true'])) .side-status {
+  color: var(--primary);
+}
+
+/*
+ * The id strip: a dark veil over whatever the card shows, so it is a quiet,
+ * slightly darker step of the card and follows it on point. Darker,
+ * not lighter: a lighter step of the near-black brown matched the grey board.
+ */
+.id-strip {
+  background-color: rgb(0 0 0 / 0.22);
+  color: var(--fg);
+}
+/*
+ * Pointed, a card shows two colours only: its pointed colour and white. Every
+ * text in it turns the text white (the strip, below, is that white with the
+ * number in the card's hue). Pressed or open is the same idea: accent and dark.
+ */
+.card:hover:not(:active, [aria-pressed='true']) :not(.id-strip) {
+  color: var(--fg) !important;
+}
+/*
+ * Pointed, the strip turns negative: the text colour fills it and the number
+ * takes the card's pointed colour (the denser one above), lifted in lightness
+ * and chroma. Not when pressed or open: then the whole card is accent.
+ */
+.card:hover:not(:active, [aria-pressed='true']) .id-strip:not(.id-strip-active) {
+  background-color: var(--fg);
+  color: oklch(from var(--card-bg) calc(l * 0.86 + 0.08) calc(c * 4) h);
+}
+.id-strip-active {
+  background-color: var(--primary);
+  color: var(--bg-darker);
+}
+
+/*
+ * A card pressed, or with its detail open: a primary button pressed:
+ * accent fill, dark text. The card's
+ * own fill is an inline project tint, hence !important.
+ */
+.card:is(:active, [aria-pressed='true']) {
+  background-color: var(--primary) !important;
+  filter: none;
+}
+.card:is(:active, [aria-pressed='true']),
+.card:is(:active, [aria-pressed='true']) * {
+  color: var(--bg-darker) !important;
+}
+/* Pressed, the whole card is accent: the strip drops its veil. */
+.card:is(:active, [aria-pressed='true']) .id-strip {
+  background-color: transparent;
+}
+
+/*
+ * Priority H: an outlined chip: no fill, a 1px ring in the text colour.
+ * Pointed or pressed it is never filled; ring and letter follow the card's
+ * text (white, or dark on the accent).
+ */
+.prio-h {
+  box-shadow: inset 0 0 0 1px currentColor;
+  border-radius: 3px;
+  padding: 0.05em 0.3em;
+  font-weight: 700;
+}

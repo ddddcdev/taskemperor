@@ -1,0 +1,23 @@
+# Fast checks only; the full set is `just check` (and CI).
+# Install: GIT_CONFIG_GLOBAL=/dev/null pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: prettier
+        name: prettier
+        entry: bash -c 'cd web && npx prettier --check .'
+        language: system
+        files: ^web/
+        pass_filenames: false
+      - id: oxlint
+        name: oxlint
+        entry: bash -c 'cd web && npx oxlint'
+        language: system
+        files: ^web/.*\.(ts|tsx)$
+        pass_filenames: false

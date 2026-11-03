@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Full-bleed background so the icon is also maskable; cards stay inside the 80% safe zone. -->
+  <rect width="512" height="512" fill="#1b1b1b"/>
+  <g fill="#f0f0f0">
+    <rect x="120" y="120" width="80" height="56" rx="10"/>
+    <rect x="216" y="120" width="80" height="56" rx="10" fill="#ff4466"/>
+    <rect x="312" y="120" width="80" height="56" rx="10"/>
+    <rect x="120" y="192" width="80" height="56" rx="10" opacity=".72"/>
+    <rect x="216" y="192" width="80" height="56" rx="10"/>
+    <rect x="312" y="192" width="80" height="56" rx="10" opacity=".72"/>
+    <rect x="120" y="264" width="80" height="56" rx="10" opacity=".4"/>
+    <rect x="216" y="264" width="80" height="56" rx="10" opacity=".72"/>
+    <rect x="216" y="336" width="80" height="56" rx="10" opacity=".4"/>
+  </g>
+</svg>
