@@ -73,7 +73,17 @@ impl Store {
     ///
     /// The replica is opened read-only for each call, so this never takes a
     /// write lock and is safe next to a running `task` CLI.
+    ///
+    /// A directory without a replica database yet (before the first `task`
+    /// write or sync) has no tasks: the result is empty, and no file is
+    /// created. Any other failure to read it (permissions, a corrupt
+    /// database) is an error.
     pub async fn export(&self) -> Result<Vec<ExportTask>> {
+        match std::fs::metadata(self.dir.join(DB_FILE)) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e.into()),
+        }
         let storage = SqliteStorage::new(&self.dir, AccessMode::ReadOnly, false).await?;
         let mut replica = Replica::new(storage);
         let working_set = replica.working_set().await?;
