@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf, type Titles } from './attributes'
 import { detailRows, formatDateTime, taskRef } from './detail'
 import type { Task } from './types'
@@ -40,7 +40,7 @@ export function TaskDetail({ task, at, titles, onClose }: Props) {
       <div className="flex max-h-[85dvh] flex-col">
         <header className="flex items-center gap-3 border-b border-line px-4 py-2 font-mono text-xs text-muted-fg">
           {task.id > 0 && <span className="text-fg">{task.id}</span>}
-          <span className="select-all">{taskRef(task)}</span>
+          <CopyText text={taskRef(task)} />
           <button
             type="button"
             className="btn ml-auto px-2 py-0.5"
@@ -107,3 +107,34 @@ export function TaskDetail({ task, at, titles, onClose }: Props) {
 const GUTTER = 16
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
+
+/**
+ * Text to copy (`task 1a2b3c4d`): a click copies it and selects it, a quiet
+ * "copied" answers. Selecting it by hand still works.
+ */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1200)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return (
+    <span className="flex items-baseline gap-2">
+      <span
+        className="select-all hover:text-fg"
+        title="click to copy"
+        onClick={(e) => {
+          getSelection()?.selectAllChildren(e.currentTarget)
+          navigator.clipboard?.writeText(text).then(
+            () => setCopied(true),
+            () => {},
+          )
+        }}
+      >
+        {text}
+      </span>
+      {copied && <span className="text-faint-fg">copied</span>}
+    </span>
+  )
+}

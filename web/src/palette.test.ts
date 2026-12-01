@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coloring, hashColor, PALETTE } from './palette'
+import { coloring, hashColor, PALETTE, parentOf } from './palette'
 
 describe('coloring', () => {
   const config = {
@@ -32,5 +32,61 @@ describe('coloring', () => {
   it('falls back to the hash for a colour the palette lacks', () => {
     const c = coloring({ projects: [{ name: 'work', color: 'chartreuse' }] })
     expect(c.swatchOf('work')).toEqual(PALETTE[hashColor('work')])
+  })
+
+  it('colours each project path on its own, never as its parent', () => {
+    const c = coloring({
+      projects: [
+        { name: 'home', color: 'green' },
+        { name: 'home.garden', color: 'yellow' },
+      ],
+    })
+    expect(c.swatchOf('home.garden')).toEqual(PALETTE.yellow)
+    // Not set: a colour of its own, not home's.
+    const subs = ['home.kitchen', 'home.mail', 'home.a', 'home.b', 'home.c', 'home.d', 'home.e']
+    for (const sub of subs) expect(c.swatchOf(sub)).not.toEqual(PALETTE.green)
+    // Unset parents too: a child never matches its parent.
+    for (const path of ['a.b', 'x.y.z', 'work.mail', 'work.review', 'q.r.s.t']) {
+      expect(coloring(config).swatchOf(path)).not.toEqual(coloring(config).swatchOf(parentOf(path)))
+    }
+  })
+
+  it('ranks a top-level project by the first line naming it or a sub-project', () => {
+    const c = coloring({
+      projects: [
+        { name: 'work.mail', color: 'teal' },
+        { name: 'home', color: 'green' },
+      ],
+    })
+    expect([c.rank('work'), c.rank('home'), c.rank('garden')]).toEqual([0, 1, 2])
+  })
+
+  it('keeps siblings on the board apart, set ones holding their colour', () => {
+    const paths = ['work.mail', 'work.review', 'work.a', 'work.b', 'home.garden', 'home.kitchen']
+    const c = coloring(
+      {
+        projects: [
+          { name: 'work', color: 'blue' },
+          { name: 'work.mail', color: 'teal' },
+        ],
+      },
+      paths,
+    )
+    expect(c.swatchOf('work.mail')).toEqual(PALETTE.teal)
+    const work = ['work', 'work.mail', 'work.review', 'work.a', 'work.b'].map(c.swatchOf)
+    expect(new Set(work).size).toBe(work.length)
+    const home = ['home', 'home.garden', 'home.kitchen'].map(c.swatchOf)
+    expect(new Set(home).size).toBe(home.length)
+    // The same board gives the same colours.
+    const again = coloring(
+      {
+        projects: [
+          { name: 'work', color: 'blue' },
+          { name: 'work.mail', color: 'teal' },
+        ],
+      },
+      [...paths].reverse(),
+    )
+    for (const p of paths) expect(again.swatchOf(p)).toEqual(c.swatchOf(p))
   })
 })

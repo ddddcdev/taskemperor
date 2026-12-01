@@ -2,7 +2,6 @@ import {
   allStatusOf,
   isOverdue,
   parseDate,
-  projectRoot,
   type AllStatus,
   type GroupBy,
   type SortBy,
@@ -126,10 +125,27 @@ export const matchesTags = (task: Task, set: Set<string>) =>
 /** The key of tasks without a project in the project filter. */
 export const NO_PROJECT = '-'
 
-/** A task's key in the project filter: its top-level project, or NO_PROJECT. */
-export const projectKeyOf = (task: Task) => projectRoot(task) || NO_PROJECT
+/** A task's key in the project filter: its whole project path, or NO_PROJECT. */
+export const projectKeyOf = (task: Task) => task.project || NO_PROJECT
 
-/** The top-level projects set, from the page's query (`?proj=home,work`); none when absent. */
+/**
+ * The project filter's keys for these paths: each path and every parent of it
+ * (`home.garden` gives `home` too), so a parent picks its whole subtree.
+ */
+export function projectPaths(paths: Iterable<string>): string[] {
+  const out = new Set<string>()
+  for (const path of paths) {
+    if (path === NO_PROJECT) {
+      out.add(path)
+      continue
+    }
+    const parts = path.split('.')
+    for (let i = 1; i <= parts.length; i++) out.add(parts.slice(0, i).join('.'))
+  }
+  return [...out]
+}
+
+/** The projects set, from the page's query (`?proj=home,work.mail`); none when absent. */
 export function projectsFromQuery(search: string): Set<string> {
   const raw = new URLSearchParams(search).get('proj') ?? ''
   return new Set(raw.split(',').filter(Boolean))
@@ -140,9 +156,16 @@ export function paramFromProjects(set: Set<string>): string {
   return set.size > 0 ? `proj=${[...set].sort().map(encodeURIComponent).join(',')}` : ''
 }
 
-/** No project set: every task; else those under one of them. */
-export const matchesProjects = (task: Task, set: Set<string>) =>
-  set.size === 0 || set.has(projectKeyOf(task))
+/** No project set: every task; else those in one of them or below it (`home` takes `home.garden`). */
+export const matchesProjects = (task: Task, set: Set<string>) => {
+  if (set.size === 0) return true
+  const key = projectKeyOf(task)
+  if (key === NO_PROJECT) return set.has(NO_PROJECT)
+  for (let at = key.length; at > 0; at = key.lastIndexOf('.', at - 1)) {
+    if (set.has(key.slice(0, at))) return true
+  }
+  return false
+}
 
 /** The query parameter for the due toggles set: '' when none is. */
 export function paramFromDues(set: Set<string>): string {
@@ -181,4 +204,15 @@ export function sortFromQuery(search: string): SortBy {
 /** The query parameter for the card order: '' for priority, the default. */
 export function paramFromSort(sortBy: SortBy): string {
   return SORT_PARAM[sortBy] ? `sort=${SORT_PARAM[sortBy]}` : ''
+}
+
+/** Project paths in tree order: by segment, so a parent sits right before its sub-projects. */
+export function comparePaths(a: string, b: string): number {
+  const x = a.split('.')
+  const y = b.split('.')
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const c = x[i].localeCompare(y[i])
+    if (c !== 0) return c
+  }
+  return x.length - y.length
 }

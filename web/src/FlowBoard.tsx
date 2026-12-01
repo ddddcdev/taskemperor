@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { placeCards, sameLayout, type Layout } from './flow'
 import type { Task } from './types'
+import { WidthHandle } from './WidthHandle'
 
 type Props = {
   /** The cards, in the board's sort order. */
@@ -10,10 +11,13 @@ type Props = {
   /** Where new cards go: `head` when the latest update comes first. */
   at: 'head' | 'tail'
   renderCard: (task: Task) => ReactNode
+  /** The card width, set by dragging a column's edge; a new one lays the board out afresh. */
+  width: number
+  onWidth: (px: number) => void
 }
 
 /** Board column width; the wrapper's padding is in the measured height. */
-const COLUMN = 'w-[min(85vw,300px)] shrink-0'
+const COLUMN = 'w-[min(85vw,var(--card-width))] shrink-0'
 const ITEM = 'pt-0.5 pr-1.5 pb-1 pl-0.5'
 
 /**
@@ -22,14 +26,14 @@ const ITEM = 'pt-0.5 pr-1.5 pb-1 pl-0.5'
  * their columns once placed (`placeCards`); a new view, or a new height of
  * the board, lays it out afresh. New cards are measured off screen first.
  */
-export function FlowBoard({ tasks, resetKey, at, renderCard }: Props) {
+export function FlowBoard({ tasks, resetKey, at, renderCard, width, onWidth }: Props) {
   const mainRef = useRef<HTMLElement>(null)
   const [limit, setLimit] = useState(0)
   const [layout, setLayout] = useState<{ key: string; cols: Layout }>({ key: '', cols: [] })
   const heights = useRef(new Map<string, number>())
   const probes = useRef(new Map<string, HTMLDivElement>())
 
-  const key = `${resetKey}|${limit}`
+  const key = `${resetKey}|${limit}|${width}`
   const cols = layout.key === key ? layout.cols : []
   const byUuid = useMemo(() => new Map(tasks.map((t) => [t.uuid, t])), [tasks])
   const placed = new Set(cols.flat())
@@ -74,17 +78,20 @@ export function FlowBoard({ tasks, resetKey, at, renderCard }: Props) {
       <div className="flex h-full gap-2">
         {cols.map((col, i) => (
           // A card that grew past the bottom since it was placed scrolls its column.
-          <div key={i} className={`${COLUMN} flex flex-col overflow-y-auto`}>
-            {col.map((uuid) => {
-              const t = byUuid.get(uuid)
-              return (
-                t && (
-                  <div key={uuid} className={ITEM}>
-                    {renderCard(t)}
-                  </div>
+          <div key={i} className={`${COLUMN} relative`}>
+            <div className="flex h-full flex-col overflow-y-auto">
+              {col.map((uuid) => {
+                const t = byUuid.get(uuid)
+                return (
+                  t && (
+                    <div key={uuid} className={ITEM}>
+                      {renderCard(t)}
+                    </div>
+                  )
                 )
-              )
-            })}
+              })}
+            </div>
+            <WidthHandle width={width} onChange={onWidth} />
           </div>
         ))}
       </div>

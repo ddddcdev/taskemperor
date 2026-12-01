@@ -6,6 +6,8 @@ import {
   duesFromQuery,
   matchesDues,
   matchesProjects,
+  projectPaths,
+  comparePaths,
   matchesTags,
   paramFromBoard,
   paramFromDues,
@@ -123,13 +125,32 @@ describe('sort', () => {
 })
 
 describe('project filter', () => {
-  it('matches by top-level project, none set matching all, no project as -', () => {
+  it('matches a project and its sub-projects, none set matching all, no project as -', () => {
     const set = projectsFromQuery('?proj=home,-')
     expect(matchesProjects(task({ project: 'home.garden' }), set)).toBe(true)
     expect(matchesProjects(task({}), set)).toBe(true)
     expect(matchesProjects(task({ project: 'work' }), set)).toBe(false)
     expect(matchesProjects(task({ project: 'work' }), new Set())).toBe(true)
     expect(paramFromProjects(set)).toBe('proj=-,home')
+    const leaf = new Set(['home.garden'])
+    expect(matchesProjects(task({ project: 'home.garden.bed' }), leaf)).toBe(true)
+    expect(matchesProjects(task({ project: 'home.garden' }), leaf)).toBe(true)
+    expect(matchesProjects(task({ project: 'home' }), leaf)).toBe(false)
+    expect(matchesProjects(task({ project: 'home.gardening' }), leaf)).toBe(false)
+    expect(matchesProjects(task({}), leaf)).toBe(false)
+  })
+
+  it('lists every path with its parents, in tree order', () => {
+    const paths = projectPaths(['work.mail', 'home.garden.bed', '-', 'home'])
+    expect(paths.filter((p) => p !== '-').sort(comparePaths)).toEqual([
+      'home',
+      'home.garden',
+      'home.garden.bed',
+      'work',
+      'work.mail',
+    ])
+    expect(paths).toContain('-')
+    expect(comparePaths('home.garden', 'home2')).toBeLessThan(0)
   })
 })
 

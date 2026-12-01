@@ -4,6 +4,8 @@ export type FilterItem = {
   key: string
   label: string
   title: string
+  /** Nesting level, indented in the menu: a sub-project's depth below its top-level project. */
+  depth?: number
   /** A swatch before the label: the project's card colour and edge. */
   color?: string
   edge?: string
@@ -93,6 +95,7 @@ export function FilterMenu({ name, items, set, onChange, mode }: Props) {
             title={i.title}
             checked={set.has(i.key)}
             onPick={() => toggle(i.key)}
+            depth={i.depth}
             color={i.color}
             edge={i.edge}
           />
@@ -107,6 +110,7 @@ function MenuItem({
   title,
   checked,
   onPick,
+  depth = 0,
   color,
   edge,
 }: {
@@ -114,6 +118,7 @@ function MenuItem({
   title?: string
   checked: boolean
   onPick: () => void
+  depth?: number
   color?: string
   edge?: string
 }) {
@@ -129,6 +134,7 @@ function MenuItem({
       <span aria-hidden className="w-[1ch] text-vivid">
         {checked ? '✓' : ''}
       </span>
+      {depth > 0 && <span aria-hidden style={{ width: `${depth * 1.5}ch` }} />}
       {color && (
         <span
           aria-hidden

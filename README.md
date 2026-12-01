@@ -20,8 +20,11 @@ way to change things, and the board follows every change within a second.
   activity first, cards that stay where they are placed)
 - Filters by project, priority, status, due date and tag, kept in the page
   address, so a bookmark is a saved view
-- Cards in project colours: set them in a config file, or let each project take
-  one from a hash of its name
+- Cards in project colours, one per project path (`home.garden` differs from
+  `home`): set them in a config file, or let each take one from a hash of its
+  name
+- Card width set by hand: drag a column's right edge (arrow keys on it
+  step it, a double click resets); kept in the browser
 - Live: the board reloads whenever the Taskwarrior data changes, whoever
   writes it (`task`, a sync, a script)
 - Taskwarrior's own words throughout: status names, `+tag`, `attribute:value`,
@@ -81,21 +84,36 @@ write lock, so it can run next to `task` and its hooks.
 
 ### Project colours
 
-Without a config file every project takes a colour from a hash of its name.
-To choose, create `~/.config/taskemperor/config.toml`:
+Each project path has a colour of its own: `home.garden` and `home.kitchen`
+are told apart from each other and from `home`. Without a config file every
+path takes a colour from a hash of the path; a sub-project whose hash lands on
+its parent's colour takes the next one. To choose, create
+`~/.config/taskemperor/config.toml`:
 
 ```toml
-# Top-level project = palette colour. Listed projects come first on the
-# project board, in this order; the others follow by name.
+# Project path = palette colour. Top-level projects named here (on their own
+# or through a sub-project) come first on the project board, in this order;
+# the others follow by name.
 [projects]
 work = "blue"
 home = "green"
-errands = "yellow"
+"home.garden" = "yellow"
+
+# A table names sub-projects: errands.shop, errands.post.
+[projects.errands]
+shop = "orange"
+post = "red"
 ```
 
 Colours: `gray`, `brown`, `orange`, `yellow`, `green`, `teal`, `blue`,
-`purple`, `pink`, `red`, `black`. A project's sub-projects (`home.garden`)
-take its colour. The file is read at start; restart `temperor` after a change.
+`purple`, `pink`, `red`, `black`. TOML allows one value per key, so a project
+with its own colour (`work = "blue"`) names its sub-projects as quoted keys
+(`"work.mail"`), not as a `[projects.work]` table. The file is read at start;
+restart `temperor` after a change.
+
+The project filter lists every path and its parents as a tree, each in its
+colour. Picking a project keeps it and its sub-projects: `home` keeps
+`home.garden`, `home.garden` keeps `home.garden.bed`.
 
 ### Boards and attributes
 
