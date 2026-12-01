@@ -63,7 +63,11 @@ function hash(text: string): number {
 export const hashColor = (name: string): ColorName => HASHED[hash(name) % HASHED.length]
 
 /** `GET /api/config`. */
-export type Config = { projects: { name: string; color: string }[] }
+export type Config = {
+  projects: { name: string; color: string }[]
+  /** The board may change tasks (the server is not `--read-only`). */
+  writable?: boolean
+}
 
 export const EMPTY_CONFIG: Config = { projects: [] }
 

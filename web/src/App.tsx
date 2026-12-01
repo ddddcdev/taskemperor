@@ -350,6 +350,7 @@ export function App() {
           task={openTask}
           at={open!.at}
           titles={titles}
+          writable={config.writable === true}
           onClose={() => setOpen(undefined)}
         />
       )}

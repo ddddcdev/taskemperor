@@ -1,5 +1,6 @@
 //! temperor (Taskemperor): a kanban board for a local Taskwarrior replica, in the browser.
 
+mod actions;
 mod config;
 
 use std::convert::Infallible;
@@ -9,11 +10,11 @@ use std::time::Duration;
 
 use anyhow::Context;
 use axum::Router;
-use axum::extract::State;
+use axum::extract::{FromRef, State};
 use axum::http::{StatusCode, Uri, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use clap::Parser;
 use futures_util::Stream;
 use rust_embed::Embed;
@@ -41,6 +42,21 @@ struct Args {
     #[arg(long, env = "TASKEMPEROR_BIND", default_value = "127.0.0.1:3100")]
     bind: SocketAddr,
 
+    /// The `task` command the board's changes (start, stop, done, annotate)
+    /// run, with `TASKDATA` set to `--data`.
+    #[arg(long, env = "TASKEMPEROR_TASK", default_value = "task")]
+    task: PathBuf,
+
+    /// A further name the server answers to, besides loopback ones and the
+    /// `--bind` address: a proxy's (a tailnet name, say). Repeat it, or
+    /// separate names by commas.
+    #[arg(long, env = "TASKEMPEROR_ALLOW_HOST", value_delimiter = ',')]
+    allow_host: Vec<String>,
+
+    /// Refuse changes from the board: it only shows.
+    #[arg(long, env = "TASKEMPEROR_READ_ONLY")]
+    read_only: bool,
+
     /// Serve the web UI from this directory instead of the one built into
     /// the binary (development).
     #[arg(long, env = "TASKEMPEROR_WEB")]
@@ -59,6 +75,23 @@ struct AppState {
     store: Store,
     config: config::Config,
     changes: tokio::sync::watch::Receiver<u64>,
+    /// None when read-only.
+    runner: Option<actions::Runner>,
+}
+
+impl FromRef<AppState> for Option<actions::Runner> {
+    fn from_ref(state: &AppState) -> Self {
+        state.runner.clone()
+    }
+}
+
+/// What the UI receives from `GET /api/config`.
+#[derive(Debug, serde::Serialize)]
+struct ClientConfig {
+    #[serde(flatten)]
+    config: config::Config,
+    /// The board may change tasks (not `--read-only`).
+    writable: bool,
 }
 
 #[tokio::main]
@@ -92,17 +125,32 @@ async fn main() -> anyhow::Result<()> {
         None => config::Config::default(),
     };
 
+    let runner = (!args.read_only).then(|| actions::Runner {
+        program: args.task.clone(),
+        data: store.dir().to_path_buf(),
+    });
+    if let Some(r) = &runner {
+        tracing::info!(task = %r.program.display(), "changes run");
+    } else {
+        tracing::info!("read-only");
+    }
     let changes = spawn_watcher(store.clone());
     let state = AppState {
         store,
         config,
         changes,
+        runner,
     };
+    let hosts = actions::Hosts::new(args.bind, &args.allow_host);
 
     let api = Router::new()
         .route("/api/tasks", get(tasks))
         .route("/api/config", get(get_config))
-        .route("/api/events", get(events));
+        .route("/api/events", get(events))
+        .route("/api/tasks/{uuid}/{action}", post(actions::act))
+        .route_layer(axum::middleware::from_fn(move |request, next| {
+            actions::guard(hosts.clone(), request, next)
+        }));
     let app = match &args.web {
         Some(dir) => {
             let index = dir.join("index.html");
@@ -161,8 +209,11 @@ async fn tasks(State(state): State<AppState>) -> Response {
     }
 }
 
-async fn get_config(State(state): State<AppState>) -> Json<config::Config> {
-    Json(state.config)
+async fn get_config(State(state): State<AppState>) -> Json<ClientConfig> {
+    Json(ClientConfig {
+        writable: state.runner.is_some(),
+        config: state.config,
+    })
 }
 
 /// A file of the built-in UI; any other path is the app's (index.html).

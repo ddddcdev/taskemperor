@@ -4,11 +4,10 @@ A kanban board for [Taskwarrior 3](https://taskwarrior.org/), in the browser.
 
 Taskemperor reads the same data the `task` command uses and shows it as
 columns of cards: by project, by status, by tag or by any user-defined
-attribute. It is an add-on to Taskwarrior, not a replacement: `task` stays the
-way to change things, and the board follows every change within a second.
+attribute. @@@
 
-> **Alpha.** Read-only for now; adding and editing from the board are planned.
-> It already works well next to the `task` command, or an AI coding agent that
+> **Alpha.** The board starts, stops, completes and reopens tasks and adds
+> annotations; adding and editing are planned. It already works well next to the `task` command, or an AI coding agent that
 > runs `task` for you: the agent writes, Taskemperor shows the result live.
 
 ## Features
@@ -73,14 +72,35 @@ temperor --data ~/.local/share/task --bind 127.0.0.1:8080
 | `--data` | `TASKEMPEROR_DATA` | `~/.task` |
 | `--config` | `TASKEMPEROR_CONFIG` | `~/.config/taskemperor/config.toml` |
 | `--bind` | `TASKEMPEROR_BIND` | `127.0.0.1:3100` |
+| `--task` | `TASKEMPEROR_TASK` | `task` |
+| `--allow-host` | `TASKEMPEROR_ALLOW_HOST` | none |
+| `--read-only` | `TASKEMPEROR_READ_ONLY` | off |
 
 `--data` is the directory that holds `taskchampion.sqlite3`: Taskwarrior's
 `data.location`.
 
 There is no authentication. Keep the address on loopback (`127.0.0.1`).
+The server answers only requests addressed to `localhost`, a loopback
+address, the `--bind` address or an `--allow-host` name (a proxy in front,
+such as `box.tailnet.ts.net`), and takes changes only from its own page (a
+custom header and the `Origin` checked), so other sites open in the same
+browser cannot change tasks. Behind a proxy that others can reach, anyone
+who reaches it can change tasks: add `--read-only` there.
 
 Taskemperor opens the data read-only for every request. It never takes a
 write lock, so it can run next to `task` and its hooks.
+
+### Changing tasks
+
+The detail of a task (click a card) has `start` / `stop` and `done` (a
+pending task), `reopen` (a completed or deleted one, back to pending: `modify
+status:pending`) and an annotation field (Enter adds it). Each runs `task
+<uuid> <command>` with
+`TASKDATA` set to `--data`, so hooks, `.taskrc` and sync work as on the
+command line, and the board shows the result like any other write. What
+`task` says on a failure shows under the buttons. `--task` names another
+command (a wrapper, a full path); `--read-only` hides the buttons and refuses
+changes.
 
 ### Project colours
 
@@ -155,7 +175,7 @@ just fmt          # format Rust and web
 
 | path | what |
 |---|---|
-| `crates/taskemperor-core` | library: opens the replica read-only ([taskchampion](https://crates.io/crates/taskchampion)), turns tasks into `task export`-shaped JSON, reports writes |
+| `crates/taskemperor-core` | library: opens the replica read-only, changes go through `task` ([taskchampion](https://crates.io/crates/taskchampion)), turns tasks into `task export`-shaped JSON, reports writes |
 | `crates/taskemperor-server` | the `temperor` binary: an [axum](https://github.com/tokio-rs/axum) server with `GET /api/tasks`, `GET /api/config`, `GET /api/events` (server-sent events, one `changed` per write) and the built-in UI |
 | `web` | the UI: React, Vite, TypeScript, Tailwind CSS |
 
