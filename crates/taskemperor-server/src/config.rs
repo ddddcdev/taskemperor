@@ -1,13 +1,23 @@
 //! The optional config file (`~/.config/taskemperor/config.toml`).
 //!
 //! ```toml
-//! # Card colours of top-level projects, by palette name. Listed projects
-//! # come first on the project board, in this order; the others follow by
-//! # name and take a colour from a hash of their name.
+//! # Card colours of projects, by palette name. Each whole path is a project
+//! # of its own: `home.garden` does not take `home`'s colour. Top-level
+//! # projects named here come first on the project board, in this order; the
+//! # others follow by name. Unlisted paths take a colour from a hash of the path.
 //! [projects]
 //! home = "green"
+//! "home.garden" = "yellow"
 //! work = "blue"
+//!
+//! # A table is the same as dotted names: work.mail, work.review.
+//! [projects.work]
+//! mail = "teal"
+//! review = "purple"
 //! ```
+//!
+//! `work = "blue"` and `[projects.work]` cannot both appear (TOML allows one
+//! value per key); write the sub-projects as quoted `"work.mail"` then.
 
 use std::path::{Path, PathBuf};
 
@@ -25,13 +35,36 @@ pub const PALETTE: &[&str] = &[
 #[serde(deny_unknown_fields)]
 struct File {
     #[serde(default)]
-    projects: IndexMap<String, String>,
+    projects: IndexMap<String, Entry>,
+}
+
+/// A colour, or a table of sub-projects (`[projects.work]`).
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Color(String),
+    Table(IndexMap<String, Entry>),
+}
+
+/// Depth-first, in the file's order: `work.mail`, `work.review`.
+fn flatten(prefix: &str, entries: IndexMap<String, Entry>, out: &mut Vec<(String, String)>) {
+    for (key, entry) in entries {
+        let name = if prefix.is_empty() {
+            key
+        } else {
+            format!("{prefix}.{key}")
+        };
+        match entry {
+            Entry::Color(color) => out.push((name, color)),
+            Entry::Table(sub) => flatten(&name, sub, out),
+        }
+    }
 }
 
 /// What the UI receives from `GET /api/config`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Config {
-    /// Top-level projects with a set colour, in the file's order.
+    /// Project paths with a set colour, in the file's order.
     pub projects: Vec<ProjectColor>,
 }
 
@@ -54,8 +87,10 @@ impl Config {
 
     fn parse(text: &str) -> anyhow::Result<Self> {
         let file: File = toml::from_str(text)?;
-        let mut projects = Vec::with_capacity(file.projects.len());
-        for (name, color) in file.projects {
+        let mut flat = Vec::new();
+        flatten("", file.projects, &mut flat);
+        let mut projects = Vec::with_capacity(flat.len());
+        for (name, color) in flat {
             if !PALETTE.contains(&color.as_str()) {
                 bail!(
                     "projects.{name}: unknown colour {color:?} (one of: {})",
@@ -88,6 +123,29 @@ mod tests {
         let names: Vec<_> = config.projects.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["work", "home"]);
         assert_eq!(config.projects[0].color, "blue");
+    }
+
+    #[test]
+    fn flattens_sub_project_tables() {
+        let config = Config::parse(
+            "[projects]\nhome = \"green\"\n\"home.garden\" = \"yellow\"\n\n[projects.work]\nmail = \"teal\"\nreview.deep = \"red\"\n",
+        )
+        .unwrap();
+        let pairs: Vec<_> = config
+            .projects
+            .iter()
+            .map(|p| (p.name.as_str(), p.color.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [
+                ("home", "green"),
+                ("home.garden", "yellow"),
+                ("work.mail", "teal"),
+                ("work.review.deep", "red"),
+            ]
+        );
+        assert!(Config::parse("[projects.work]\nmail = \"chartreuse\"\n").is_err());
     }
 
     #[test]

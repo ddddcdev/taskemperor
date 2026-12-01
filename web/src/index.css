@@ -6,6 +6,8 @@
  * four parameters on :root. Rules use the tokens only, never raw colours.
  */
 :root {
+  /* Column and card width; the page sets it from the saved choice (width.ts). */
+  --card-width: 300px;
   --tw-hue: 195;
   --tw-accent-hue: 15.59;
   --tw-accent-strength: 0.9;
@@ -131,6 +133,11 @@ body {
   border-color: var(--vivid);
 }
 /* A .btn holding a choice (a filter menu that filters): the toggle's vivid border and text. */
+/* Waiting on a change, or nothing to send: no hover, no press. */
+.btn:disabled {
+  pointer-events: none;
+  opacity: 0.45;
+}
 .btn.btn-on {
   border-color: var(--vivid);
   color: var(--vivid);
@@ -175,6 +182,25 @@ dialog.detail {
 /* No dimming: the board stays as it is behind the dialog. */
 dialog.detail::backdrop {
   background: transparent;
+}
+/*
+ * Inside the detail, buttons and fields answer with an accent border (and a
+ * button with an accent label):
+ * no lighter fill on point, no accent fill on press, no focus glow.
+ */
+dialog.detail .btn:is(:hover, :focus-visible, :active),
+dialog.detail .field:is(:hover, :focus, :focus-visible) {
+  background: hsl(from var(--bg) h s calc(l + 2.5));
+  border-color: var(--primary);
+  color: var(--fg);
+  outline: none;
+}
+/* A button's label takes the border's accent too. */
+dialog.detail .btn:is(:hover, :focus-visible, :active) {
+  color: var(--primary);
+}
+dialog.detail .field:is(:hover, :focus, :focus-visible) {
+  background: var(--bg-deep);
 }
 
 /*
@@ -234,6 +260,16 @@ dialog.detail::backdrop {
 .card[data-ended] .id-strip,
 .card[data-ended]:hover:not(:active, [aria-pressed='true']) .id-strip:not(.id-strip-active) {
   background-color: transparent;
+}
+/*
+ * An ended task can keep its id until Taskwarrior renumbers (the next report
+ * after `task done`): the number dims with the rest, and turns white on point.
+ */
+.card[data-ended] .id-strip {
+  color: var(--ended-line);
+}
+.card[data-ended]:hover:not(:active, [aria-pressed='true']) .id-strip:not(.id-strip-active) {
+  color: var(--fg);
 }
 .card-row[data-ended] .side-status {
   color: var(--ended-line);
@@ -314,4 +350,26 @@ dialog.detail::backdrop {
   border-radius: 3px;
   padding: 0.05em 0.3em;
   font-weight: 700;
+}
+
+/*
+ * The card width handle: a column's right edge, unseen until pointed or
+ * focused, then a thin line in the gap between columns.
+ */
+.width-handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 1px;
+}
+/* Pointed: a quiet grey. Dragging (on every handle, as all columns move) or focused: the accent. */
+.width-handle:hover::after {
+  background-color: color-mix(in oklch, var(--fg) 9%, var(--bg));
+}
+:root[data-resizing] .width-handle::after,
+.width-handle:focus-visible::after {
+  background-color: var(--primary);
+}
+.width-handle:focus-visible {
+  outline: none;
 }

@@ -4,11 +4,10 @@ A kanban board for [Taskwarrior 3](https://taskwarrior.org/), in the browser.
 
 Taskemperor reads the same data the `task` command uses and shows it as
 columns of cards: by project, by status, by tag or by any user-defined
-attribute. It is an add-on to Taskwarrior, not a replacement: `task` stays the
-way to change things, and the board follows every change within a second.
+attribute. @@@
 
-> **Alpha.** Read-only for now; adding and editing from the board are planned.
-> It already works well next to the `task` command, or an AI coding agent that
+> **Alpha.** The board starts, stops, completes and reopens tasks and adds
+> annotations; adding and editing are planned. It already works well next to the `task` command, or an AI coding agent that
 > runs `task` for you: the agent writes, Taskemperor shows the result live.
 
 ## Features
@@ -20,8 +19,11 @@ way to change things, and the board follows every change within a second.
   activity first, cards that stay where they are placed)
 - Filters by project, priority, status, due date and tag, kept in the page
   address, so a bookmark is a saved view
-- Cards in project colours: set them in a config file, or let each project take
-  one from a hash of its name
+- Cards in project colours, one per project path (`home.garden` differs from
+  `home`): set them in a config file, or let each take one from a hash of its
+  name
+- Card width set by hand: drag a column's right edge (arrow keys on it
+  step it, a double click resets); kept in the browser
 - Live: the board reloads whenever the Taskwarrior data changes, whoever
   writes it (`task`, a sync, a script)
 - Taskwarrior's own words throughout: status names, `+tag`, `attribute:value`,
@@ -70,32 +72,68 @@ temperor --data ~/.local/share/task --bind 127.0.0.1:8080
 | `--data` | `TASKEMPEROR_DATA` | `~/.task` |
 | `--config` | `TASKEMPEROR_CONFIG` | `~/.config/taskemperor/config.toml` |
 | `--bind` | `TASKEMPEROR_BIND` | `127.0.0.1:3100` |
+| `--task` | `TASKEMPEROR_TASK` | `task` |
+| `--allow-host` | `TASKEMPEROR_ALLOW_HOST` | none |
+| `--read-only` | `TASKEMPEROR_READ_ONLY` | off |
 
 `--data` is the directory that holds `taskchampion.sqlite3`: Taskwarrior's
 `data.location`.
 
 There is no authentication. Keep the address on loopback (`127.0.0.1`).
+The server answers only requests addressed to `localhost`, a loopback
+address, the `--bind` address or an `--allow-host` name (a proxy in front,
+such as `box.tailnet.ts.net`), and takes changes only from its own page (a
+custom header and the `Origin` checked), so other sites open in the same
+browser cannot change tasks. Behind a proxy that others can reach, anyone
+who reaches it can change tasks: add `--read-only` there.
 
 Taskemperor opens the data read-only for every request. It never takes a
 write lock, so it can run next to `task` and its hooks.
 
+### Changing tasks
+
+The detail of a task (click a card) has `start` / `stop` and `done` (a
+pending task), `reopen` (a completed or deleted one, back to pending: `modify
+status:pending`) and an annotation field (Enter adds it). Each runs `task
+<uuid> <command>` with
+`TASKDATA` set to `--data`, so hooks, `.taskrc` and sync work as on the
+command line, and the board shows the result like any other write. What
+`task` says on a failure shows under the buttons. `--task` names another
+command (a wrapper, a full path); `--read-only` hides the buttons and refuses
+changes.
+
 ### Project colours
 
-Without a config file every project takes a colour from a hash of its name.
-To choose, create `~/.config/taskemperor/config.toml`:
+Each project path has a colour of its own: `home.garden` and `home.kitchen`
+are told apart from each other and from `home`. Without a config file every
+path takes a colour from a hash of the path; a sub-project whose hash lands on
+its parent's colour takes the next one. To choose, create
+`~/.config/taskemperor/config.toml`:
 
 ```toml
-# Top-level project = palette colour. Listed projects come first on the
-# project board, in this order; the others follow by name.
+# Project path = palette colour. Top-level projects named here (on their own
+# or through a sub-project) come first on the project board, in this order;
+# the others follow by name.
 [projects]
 work = "blue"
 home = "green"
-errands = "yellow"
+"home.garden" = "yellow"
+
+# A table names sub-projects: errands.shop, errands.post.
+[projects.errands]
+shop = "orange"
+post = "red"
 ```
 
 Colours: `gray`, `brown`, `orange`, `yellow`, `green`, `teal`, `blue`,
-`purple`, `pink`, `red`, `black`. A project's sub-projects (`home.garden`)
-take its colour. The file is read at start; restart `temperor` after a change.
+`purple`, `pink`, `red`, `black`. TOML allows one value per key, so a project
+with its own colour (`work = "blue"`) names its sub-projects as quoted keys
+(`"work.mail"`), not as a `[projects.work]` table. The file is read at start;
+restart `temperor` after a change.
+
+The project filter lists every path and its parents as a tree, each in its
+colour. Picking a project keeps it and its sub-projects: `home` keeps
+`home.garden`, `home.garden` keeps `home.garden.bed`.
 
 ### Boards and attributes
 
@@ -137,7 +175,7 @@ just fmt          # format Rust and web
 
 | path | what |
 |---|---|
-| `crates/taskemperor-core` | library: opens the replica read-only ([taskchampion](https://crates.io/crates/taskchampion)), turns tasks into `task export`-shaped JSON, reports writes |
+| `crates/taskemperor-core` | library: opens the replica read-only, changes go through `task` ([taskchampion](https://crates.io/crates/taskchampion)), turns tasks into `task export`-shaped JSON, reports writes |
 | `crates/taskemperor-server` | the `temperor` binary: an [axum](https://github.com/tokio-rs/axum) server with `GET /api/tasks`, `GET /api/config`, `GET /api/events` (server-sent events, one `changed` per write) and the built-in UI |
 | `web` | the UI: React, Vite, TypeScript, Tailwind CSS |
 

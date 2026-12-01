@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { udaNames } from './attributes'
-import { buildColumns, projectRoot, tagsOf, type GroupBy, type SortBy } from './board'
+import { buildColumns, tagsOf, type GroupBy, type SortBy } from './board'
 import { Card } from './Card'
 import { FilterMenu } from './FilterMenu'
 import { FlowBoard } from './FlowBoard'
 import {
   attributeFromQuery,
   boardFromQuery,
+  comparePaths,
   DUE_CHIPS,
   duesFromQuery,
   matchesDues,
@@ -20,6 +21,7 @@ import {
   paramFromStatuses,
   paramFromTags,
   projectKeyOf,
+  projectPaths,
   projectsFromQuery,
   sortFromQuery,
   STATUS_CHIPS,
@@ -27,13 +29,15 @@ import {
   statusKeyOf,
   tagsFromQuery,
 } from './filters'
-import { coloring } from './palette'
+import { coloring, rootOf } from './palette'
 import { PRIORITY_CHIPS, paramFromPriorities, prioritiesFromQuery, priorityKeyOf } from './priority'
 import { TaskDetail } from './TaskDetail'
 import { ThemePanel } from './ThemePanel'
 import { applyTheme, loadTheme, saveTheme, type Theme } from './theme'
 import type { Task } from './types'
 import { useTasks, type Live } from './useTasks'
+import { applyWidth, loadWidth, saveWidth } from './width'
+import { WidthHandle } from './WidthHandle'
 
 const GROUPS: GroupBy[] = ['project', 'status', 'tag', 'attribute', 'all', 'flow']
 const SORTS: { key: SortBy; label: string; title: string }[] = [
@@ -88,6 +92,11 @@ export function App() {
   const [open, setOpen] = useState<{ uuid: string; at: { x: number; y: number } }>()
 
   useEffect(() => applyTheme(theme), [theme])
+  const [width, setWidth] = useState(loadWidth)
+  useEffect(() => {
+    applyWidth(width)
+    saveWidth(width)
+  }, [width])
   const changeTheme = (t: Theme) => {
     setTheme(t)
     saveTheme(t)
@@ -95,7 +104,10 @@ export function App() {
 
   // "Now" is the moment of the last load, so a board is a consistent snapshot.
   const now = loadedAt ?? BEFORE_LOAD
-  const colors = useMemo(() => coloring(config), [config])
+  const colors = useMemo(
+    () => coloring(config, [...tasks.map((t) => t.project ?? ''), ...projects]),
+    [config, tasks, projects],
+  )
   const titles = useMemo(() => new Map(tasks.map((t) => [t.uuid, t.description])), [tasks])
   const attributes = useMemo(() => udaNames(tasks), [tasks])
   const attr = attribute ?? attributes[0]
@@ -128,22 +140,25 @@ export function App() {
       titles,
     ],
   )
-  // Top-level projects in the tasks, in column order, plus any set from the query.
+  // Projects in the tasks and their parents, plus any set from the query: a
+  // tree in column order (top-level by rank, then by path), each in its own colour.
   const projectItems = useMemo(() => {
-    const roots = [...new Set([...tasks.map(projectKeyOf), ...projects])]
-    roots.sort((a, b) =>
+    const paths = projectPaths([...tasks.map(projectKeyOf), ...projects])
+    paths.sort((a, b) =>
       a === NO_PROJECT
         ? 1
         : b === NO_PROJECT
           ? -1
-          : colors.rank(a) - colors.rank(b) || a.localeCompare(b),
+          : colors.rank(rootOf(a)) - colors.rank(rootOf(b)) || comparePaths(a, b),
     )
-    return roots.map((root) => {
-      const swatch = root === NO_PROJECT ? undefined : colors.swatchOf(root)
+    return paths.map((path) => {
+      const swatch = path === NO_PROJECT ? undefined : colors.swatchOf(path)
+      const depth = path === NO_PROJECT ? 0 : path.split('.').length - 1
       return {
-        key: root,
-        label: root === NO_PROJECT ? '(none)' : root,
-        title: root === NO_PROJECT ? 'no project' : `project:${root}`,
+        key: path,
+        label: path === NO_PROJECT ? '(none)' : path,
+        title: path === NO_PROJECT ? 'no project' : `project:${path}`,
+        depth,
         color: swatch?.color,
         edge: swatch?.edge,
       }
@@ -166,7 +181,7 @@ export function App() {
     .concat(String(reflows))
     .join('|')
   const openTask = open ? tasks.find((t) => t.uuid === open.uuid) : undefined
-  const swatchOf = (t: Task) => colors.swatchOf(projectRoot(t))
+  const swatchOf = (t: Task) => colors.swatchOf(t.project ?? '')
 
   return (
     <div className="flex h-dvh flex-col">
@@ -280,6 +295,8 @@ export function App() {
           tasks={columns[0]?.tasks ?? []}
           resetKey={flowKey}
           at={sortBy === 'updated' ? 'head' : 'tail'}
+          width={width}
+          onWidth={setWidth}
           renderCard={(t) => (
             <Card
               task={t}
@@ -298,8 +315,9 @@ export function App() {
           {columns.map((col) => (
             <section
               key={col.key}
-              className="flex min-h-0 w-[min(85vw,300px)] shrink-0 snap-start flex-col"
+              className="relative flex min-h-0 w-[min(85vw,var(--card-width))] shrink-0 snap-start flex-col"
             >
+              <WidthHandle width={width} onChange={setWidth} />
               <h2 className="mb-2 flex items-baseline gap-2 px-1 font-mono text-xs text-muted-fg">
                 <span className="truncate text-fg" title={col.title}>
                   {col.title}
@@ -332,6 +350,7 @@ export function App() {
           task={openTask}
           at={open!.at}
           titles={titles}
+          writable={config.writable === true}
           onClose={() => setOpen(undefined)}
         />
       )}

@@ -90,3 +90,23 @@ async fn fingerprint_changes_after_a_write() {
 
     assert_ne!(before, store.fingerprint().unwrap());
 }
+
+#[tokio::test]
+async fn export_without_a_replica_is_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::new(dir.path());
+
+    let tasks = store.export().await.unwrap();
+
+    assert_eq!(tasks, Vec::new());
+    // Reading must not create the replica as a side effect.
+    assert!(!store.has_replica());
+}
+
+#[tokio::test]
+async fn export_of_a_corrupt_replica_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("taskchampion.sqlite3"), b"not a database").unwrap();
+
+    assert!(Store::new(dir.path()).export().await.is_err());
+}

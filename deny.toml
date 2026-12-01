@@ -5,7 +5,11 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+    # chrono is unmaintained, with no replacement release; taskchampion (the
+    # replica reader) depends on it as well. Revisit when taskchampion moves off.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, no successor; also a taskchampion dependency" },
+]
 
 [licenses]
 version = 2
